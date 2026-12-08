@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bytecode-loop · minimal example</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #07070b;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // From npm: import { createLoop, lerp } from 'bytecode-loop';
+      // No build step: import { createLoop, lerp } from 'https://cdn.jsdelivr.net/gh/Bytecode-Studio/bytecode-loop@v1.0.0/src/bytecode-loop.js';
+      import { createLoop, lerp } from '../src/bytecode-loop.js';
+
+      const c = document.getElementById('c');
+      const ctx = c.getContext('2d');
+
+      // state: where the box is now, and where it was one step ago
+      const box = { x: 40, y: 40, vx: 260, vy: 180, px: 40, py: 40 };
+
+      createLoop({
+        // always 1/60 s: the same motion on any screen
+        update(dt) {
+          box.px = box.x;
+          box.py = box.y;
+          box.x += box.vx * dt;
+          box.y += box.vy * dt;
+          if (box.x < 0 || box.x > c.width - 40) box.vx = -box.vx;
+          if (box.y < 0 || box.y > c.height - 40) box.vy = -box.vy;
+        },
+        // alpha: how far we are between the last two steps
+        render(alpha) {
+          if (c.width !== innerWidth || c.height !== innerHeight) (c.width = innerWidth), (c.height = innerHeight);
+          ctx.fillStyle = '#07070b';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.fillStyle = '#05f5ff';
+          ctx.fillRect(lerp(box.px, box.x, alpha), lerp(box.py, box.y, alpha), 40, 40);
+        },
+        maxFpsMobile: 40, // phones: 40 fps (or 30 on a 60 Hz screen), always in whole screen refreshes
+      }).start();
+    </script>
+  </body>
+</html>

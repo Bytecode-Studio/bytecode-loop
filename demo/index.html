@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>bytecode-loop · demo · Bytecode Studio</title>
+    <meta name="description" content="The game loop for browser games without an engine: fixed timestep, interpolation, a judder-free frame cap for phones and background work with a time budget. By Bytecode Studio." />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --void: #07070b;
+        --grafite: #16161f;
+        --chumbo: #262633;
+        --nevoa: #9a98a8;
+        --osso: #f4f1ea;
+        --faisca: #05f5ff;
+        --rosa: #ff2e7e;
+        --ambar: #ffb22e;
+        --lima: #b6ff3b;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--void);
+        color: var(--osso);
+        font: 13px/1.4 var(--mono);
+        overflow: hidden;
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .bar {
+        position: fixed;
+        top: calc(10px + env(safe-area-inset-top));
+        left: calc(12px + env(safe-area-inset-left));
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        z-index: 30;
+      }
+      .bar img {
+        height: 22px;
+        display: block;
+      }
+      .bar a {
+        color: var(--nevoa);
+        text-decoration: none;
+      }
+      .bar a:hover {
+        color: var(--faisca);
+      }
+      .panel {
+        position: fixed;
+        z-index: 30;
+        background: rgba(7, 7, 11, 0.8);
+        border: 1px solid var(--chumbo);
+        border-left: 3px solid var(--faisca);
+        padding: 10px 12px;
+      }
+      .side {
+        top: calc(48px + env(safe-area-inset-top));
+        left: calc(12px + env(safe-area-inset-left));
+        width: 310px;
+        max-height: calc(100% - 60px);
+        overflow: auto;
+      }
+      .side summary {
+        list-style: none;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: pointer;
+      }
+      .side summary::-webkit-details-marker {
+        display: none;
+      }
+      .side .more {
+        color: var(--nevoa);
+        font-size: 11px;
+      }
+      .side .more::after {
+        content: ' ▴';
+      }
+      .side:not([open]) .more::after {
+        content: ' ▾';
+      }
+      .side h1 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        color: var(--faisca);
+        letter-spacing: 1px;
+      }
+      .side p {
+        margin: 0 0 8px;
+        color: var(--nevoa);
+      }
+      .side h2 {
+        margin: 10px 0 2px;
+        font-size: 11px;
+        letter-spacing: 1px;
+        color: var(--osso);
+        font-weight: normal;
+      }
+      .side h2 + p {
+        font-size: 11px;
+        margin: 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      button {
+        font: inherit;
+        font-size: 12px;
+        color: var(--osso);
+        background: var(--grafite);
+        border: 1px solid var(--chumbo);
+        padding: 6px 9px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--nevoa);
+      }
+      button[aria-pressed='true'] {
+        border-color: var(--faisca);
+        color: var(--faisca);
+      }
+      .stats {
+        top: calc(10px + env(safe-area-inset-top));
+        right: calc(12px + env(safe-area-inset-right));
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 1px 14px;
+        border-left-color: var(--ambar);
+        white-space: nowrap;
+        min-width: 210px;
+      }
+      .stats span {
+        color: var(--nevoa);
+      }
+      .stats b {
+        color: var(--ambar);
+        text-align: right;
+        font-weight: normal;
+      }
+      .graph {
+        right: calc(12px + env(safe-area-inset-right));
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        border-left-color: var(--rosa);
+        padding: 6px 8px;
+      }
+      .graph .k {
+        color: var(--nevoa);
+        font-size: 11px;
+        letter-spacing: 1px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #frames {
+        display: block;
+        width: 300px;
+        height: 90px;
+        margin-top: 4px;
+      }
+      @media (max-width: 760px), (max-height: 520px) {
+        .side {
+          width: 250px;
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+        .side .long {
+          display: none;
+        }
+        .stats {
+          font-size: 11px;
+          min-width: 0;
+        }
+        #frames {
+          width: 220px;
+          height: 60px;
+        }
+      }
+      @media (max-height: 520px) {
+        .stats {
+          grid-template-columns: auto auto auto auto;
+          padding: 6px 8px;
+        }
+        .side h1 {
+          margin: 0;
+        }
+      }
+      @media (max-width: 560px) {
+        .stats {
+          padding: 6px 8px;
+        }
+        .side h1 {
+          margin: 0;
+        }
+        .side {
+          top: auto;
+          bottom: calc(132px + env(safe-area-inset-bottom));
+          width: auto;
+          right: calc(12px + env(safe-area-inset-right));
+          max-height: 46%;
+        }
+        .side h2 + p {
+          display: none;
+        }
+        .graph {
+          left: calc(12px + env(safe-area-inset-left));
+        }
+        #frames {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Demo: a bouncing ball, a slider and a city on the horizon"></canvas>
+
+    <nav class="bar">
+      <a href="https://bytecodestudio.company" target="_blank" rel="noopener"><img src="../assets/bytecode-logo.svg" alt="Bytecode Studio" /></a>
+      <a href="https://github.com/Bytecode-Studio/bytecode-loop" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+
+    <details class="panel side" id="ctl" open>
+      <summary><h1>bytecode-loop</h1><span class="more">controls</span></summary>
+      <p class="long">Play with the loop and watch the frame graph. The ball always jumps to the same height with a fixed step; the pink eye follows your pointer with <code>damp</code>, at the same speed on any screen.</p>
+
+      <h2>SIMULATION STEP</h2>
+      <p>Fixed keeps physics identical at any frame rate. 1/10 s makes the steps visible.</p>
+      <div class="row" data-group="step">
+        <button data-v="fixed" aria-pressed="true">fixed 1/60</button>
+        <button data-v="slow" aria-pressed="false">fixed 1/10</button>
+        <button data-v="variable" aria-pressed="false">variable</button>
+      </div>
+
+      <h2>INTERPOLATION</h2>
+      <p>Draws between the last two steps with <code>alpha</code>. Turn it off with the 1/10 step.</p>
+      <div class="row" data-group="interp">
+        <button data-v="on" aria-pressed="true">on</button>
+        <button data-v="off" aria-pressed="false">off</button>
+      </div>
+
+      <h2>FRAME CAP</h2>
+      <p>Counted in screen refreshes. The naive cap skips frames at random: look at the graph.</p>
+      <div class="row" data-group="cap">
+        <button data-v="none" aria-pressed="true">none</button>
+        <button data-v="40" aria-pressed="false">40</button>
+        <button data-v="30" aria-pressed="false">30</button>
+        <button data-v="naive" aria-pressed="false">30 naive</button>
+      </div>
+
+      <h2>SLOW DEVICE</h2>
+      <p>Burns time in every frame. With a variable step the jump height changes.</p>
+      <div class="row" data-group="lag">
+        <button data-v="0" aria-pressed="true">no</button>
+        <button data-v="steady" aria-pressed="false">steady</button>
+        <button data-v="spikes" aria-pressed="false">spikes</button>
+      </div>
+
+      <h2>HEAVY WORK</h2>
+      <p>Builds 160 buildings at 1.5 ms each: all in one frame, or in the time frames leave free.</p>
+      <div class="row">
+        <button id="bg">build in background</button>
+        <button id="sync">build all at once</button>
+        <button id="clear">clear</button>
+      </div>
+    </details>
+
+    <div class="panel stats" aria-live="off">
+      <span>FPS</span><b id="s-fps">0</b>
+      <span>SCREEN</span><b id="s-hz">60 Hz</b>
+      <span>STEPS / FRAME</span><b id="s-steps">0</b>
+      <span>UPDATE + RENDER</span><b id="s-work">0 ms</b>
+      <span>BACKGROUND BUDGET</span><b id="s-budget">0 ms</b>
+      <span>QUEUE</span><b id="s-queue">0</b>
+      <span>JUMP HEIGHT</span><b id="s-apex">0</b>
+    </div>
+
+    <section class="panel graph" aria-label="Frame time graph">
+      <div class="k"><span>FRAME TIME (ms)</span><span id="g-last"></span></div>
+      <canvas id="frames"></canvas>
+    </section>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

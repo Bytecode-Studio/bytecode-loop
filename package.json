@@ -1,0 +1,53 @@
+{
+  "name": "bytecode-loop",
+  "version": "1.0.0",
+  "description": "The game loop for browser games without an engine: fixed timestep with interpolation, judder-free frame cap for phones, and a background work queue with a per-frame time budget. Zero dependencies.",
+  "type": "module",
+  "main": "./src/bytecode-loop.js",
+  "module": "./src/bytecode-loop.js",
+  "types": "./src/bytecode-loop.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/bytecode-loop.d.ts",
+      "default": "./src/bytecode-loop.js"
+    }
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test",
+    "demo": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "game-loop",
+    "fixed-timestep",
+    "timestep",
+    "interpolation",
+    "requestanimationframe",
+    "frame-pacing",
+    "fps-cap",
+    "game",
+    "html5-game",
+    "browser-game",
+    "threejs",
+    "canvas",
+    "webgl"
+  ],
+  "author": "Bytecode Studio (https://bytecodestudio.company)",
+  "license": "MIT",
+  "homepage": "https://bytecode-studio.github.io/bytecode-loop/demo/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bytecode-Studio/bytecode-loop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Bytecode-Studio/bytecode-loop/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

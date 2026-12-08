@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bytecode-loop · loading and background work</title>
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #07070b;
+        color: #f4f1ea;
+        font: 14px/1.4 ui-monospace, Menlo, monospace;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 8px;
+        background: #07070b;
+      }
+      #bar {
+        width: 260px;
+        height: 6px;
+        background: #262633;
+      }
+      #bar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: #05f5ff;
+      }
+      #hud {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        color: #9a98a8;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="load"><span id="what">loading…</span><div id="bar"><i></i></div></div>
+    <div id="hud"></div>
+    <script type="module">
+      import { createLoop, runSteps, damp } from '../src/bytecode-loop.js';
+
+      const c = document.getElementById('c');
+      const ctx = c.getContext('2d');
+      const stars = [];
+      const towers = [];
+      const heavy = (ms) => {
+        const end = performance.now() + ms;
+        while (performance.now() < end);
+      };
+
+      // 1) Loading screen: the generator does the work, runSteps gives the browser a turn every 40 ms so the bar paints.
+      function* load() {
+        for (let i = 0; i < 400; i++) {
+          heavy(2); // pretend: decode, build geometry, compile a shader…
+          stars.push({ x: Math.random(), y: Math.random() * 0.6, r: Math.random() * 1.6 + 0.4 });
+          if (i % 20 === 0) yield { done: i / 400, what: 'stars ' + i + '/400' };
+        }
+      }
+      await runSteps(load, {
+        onStep: ({ done, what }) => {
+          document.querySelector('#bar i').style.width = done * 100 + '%';
+          document.getElementById('what').textContent = what;
+        },
+      });
+      document.getElementById('load').remove();
+
+      // 2) In game: more content arrives in the background, in the time each frame leaves free.
+      let camX = 0;
+      let target = 0;
+      addEventListener('pointermove', (e) => (target = e.clientX / innerWidth - 0.5));
+
+      const loop = createLoop({
+        update() {},
+        render(alpha, dt) {
+          if (c.width !== innerWidth || c.height !== innerHeight) (c.width = innerWidth), (c.height = innerHeight);
+          camX = damp(camX, target, 4, dt); // the camera follows the pointer at the same speed on any screen
+          const W = c.width;
+          const H = c.height;
+          ctx.fillStyle = '#07070b';
+          ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#f4f1ea';
+          for (const s of stars) ctx.fillRect(((s.x - camX * 0.1 + 1) % 1) * W, s.y * H, s.r, s.r);
+          for (const t of towers) {
+            ctx.fillStyle = t.color;
+            ctx.fillRect(((t.x - camX * 0.4 + 1) % 1) * W, H - t.h, 14, t.h);
+          }
+          document.getElementById('hud').textContent =
+            `${loop.stats.fps.toFixed(0)} fps · towers ${towers.length}/300 · background budget ${loop.stats.budgetMs.toFixed(1)} ms`;
+        },
+      }).start();
+
+      loop.background(function* towersTask() {
+        for (let i = 0; i < 300; i++) {
+          heavy(1);
+          towers.push({ x: Math.random(), h: 40 + Math.random() * 260, color: i % 3 ? '#16161f' : '#262633' });
+          yield 'tower ' + i;
+        }
+      });
+    </script>
+  </body>
+</html>
